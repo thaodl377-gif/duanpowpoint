@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trò Chơi Ô Cửa Bí Mật</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Hiệu ứng cho modal */
+        #question-modal.hidden {
+            display: none;
+        }
+        #win-modal.hidden {
+            display: none;
+        }
+        .door-button.opened {
+            background-image: none; /* Tắt gradient */
+            background-color: #166534; /* Màu xanh lá đậm */
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: scale(0.95);
+        }
+        .door-button.opened .door-icon {
+            display: none;
+        }
+        .door-button.opened .door-check {
+            display: block;
+        }
+        /* Hiệu ứng rung khi trả lời sai */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        .animate-shake {
+            animation: shake 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-cyan-100 via-blue-200 to-purple-300 min-h-screen flex items-center justify-center p-6">
+
+    <!-- Modal Bắt Đầu Trò Chơi (MỚI) -->
+    <div id="start-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-[100] transition-opacity duration-500">
+        <div class="bg-white rounded-2xl p-8 shadow-2xl max-w-sm w-full text-center transform transition-all">
+            <h2 class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600 mb-4">
+                Ô Cửa Bí Mật
+            </h2>
+            <p class="text-lg text-gray-700 mb-8">Sẵn sàng khám phá các câu hỏi và nghe nhạc nền chứ?</p>
+            <div class="text-6xl mb-8">🎁🎵</div>
+            <button id="start-button" class="w-full px-8 py-4 bg-green-500 text-white font-bold rounded-full shadow-lg hover:bg-green-600 transition-all text-xl hover:scale-105">
+                Bắt đầu chơi!
+            </button>
+        </div>
+    </div>
+
+    <!-- Trình phát nhạc nền -->
+    <!-- 
+        CHÚ Ý: Thay thế YOUR_MUSIC_LINK_HERE.mp3 bằng link (URL) tệp nhạc của em.
+        Autoplay (tự động phát) có thể bị trình duyệt chặn, 
+        nhạc sẽ chỉ bắt đầu khi học sinh nhấn vào ô cửa đầu tiên.
+    -->
+    <audio id="background-music" loop src="https://res.cloudinary.com/dhohshrbo/video/upload/YTDown.com_YouTube_ONG-CHAU-Phong-Nha_Media_HpKYnRzAv3E_005_48k_heubkj.mp3"></audio>
+
+    <!-- Cụm điều khiển âm thanh (Cập nhật: Thêm id, hidden, opacity) -->
+    <div id="audio-controls" class="fixed top-4 right-4 z-50 group flex items-center space-x-2 hidden opacity-0 transition-opacity duration-500">
+        <!-- Thanh trượt âm lượng (ẩn mặc định, hiện khi hover vào 'group') -->
+        <input 
+            id="volume-slider" 
+            type="range" 
+            min="0" 
+            max="100" 
+            value="40" 
+            class="w-24 h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer 
+                   hidden group-hover:block transition-all duration-300"
+        >
+        
+        <!-- Nút Tắt/Mở Loa -->
+        <button id="mute-button" class="p-3 bg-white rounded-full shadow-md text-gray-700 hover:bg-gray-100 transition">
+            <!-- Biểu tượng loa đang bật (mặc định) -->
+            <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+            </svg>
+            <!-- Biểu tượng loa đã tắt (ẩn) -->
+            <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6 hidden">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+            </svg>
+        </button>
+    </div>
+
+    <!-- Cập nhật: Thêm id, hidden, opacity -->
+    <div id="main-game-content" class="container mx-auto max-w-4xl text-center hidden opacity-0 transition-opacity duration-500">
+        <!-- Tiêu đề -->
+        <h1 class="text-5xl md:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600 mb-4 drop-shadow-md">
+            Trò Chơi Ô Cửa Bí Mật
+        </h1>
+        <p class="text-xl text-gray-800 mb-12">
+            Hãy chọn một ô cửa và xác định xem câu bên trong là <strong>Câu Kể</strong> hay <strong>Câu Hỏi</strong> nhé!
+        </p>
+        
+        <!-- (ĐÃ XÓA DÒNG HƯỚNG DẪN VỀ ÂM NHẠC) -->
+
+        <!-- Lưới các ô cửa (Bố cục 3-2) -->
+        <div id="door-grid-container" class="w-full max-w-2xl mx-auto">
+            <div id="door-grid-row-1" class="grid grid-cols-3 gap-6">
+                <!-- Hàng 1 (3 cửa) sẽ được tạo bằng JavaScript -->
+            </div>
+            <div class="flex justify-center mt-6">
+                <div id="door-grid-row-2" class="grid grid-cols-2 gap-6 w-2/3">
+                    <!-- Hàng 2 (2 cửa) sẽ được tạo bằng JavaScript -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Chơi lại (Reset) -->
+        <button id="reset-button" class="mt-12 px-8 py-4 bg-gradient-to-r from-orange-500 to-red-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex items-center justify-center mx-auto">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 mr-2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            Chơi lại
+        </button>
+    </div>
+
+    <!-- Modal cho câu hỏi -->
+    <div id="question-modal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 transition-opacity duration-300">
+        <div class="bg-gradient-to-br from-blue-500 to-purple-600 p-1 rounded-3xl shadow-2xl transform transition-all scale-95 opacity-0" id="modal-wrapper">
+            <div class="bg-white rounded-2xl p-8 max-w-md w-full relative" id="modal-content">
+                <!-- Nút đóng -->
+                <button id="close-modal" class="absolute top-4 right-4 text-gray-500 hover:text-gray-800 text-3xl font-bold">&times;</button>
+                
+                <!-- 
+                    HÌNH ẢNH MINH HOẠ (ĐÃ CẬP NHẬT)
+                    Em có thể chỉnh kích thước ảnh bằng cách thay đổi tỉ lệ (aspect-ratio).
+                    Ví dụ: 'aspect-video' (16:9 - mặc định), 'aspect-square' (1:1), 'aspect-[4/3]' (4:3)
+                    
+                    Em cũng có thể thay đổi cách hiển thị ảnh:
+                    'object-contain': Hiển thị toàn bộ ảnh (mặc định, tốt nhất cho tỉ lệ).
+                    'object-cover': Lấp đầy khung (có thể cắt xén ảnh).
+                -->
+                <img id="illustration-img" src="" alt="Minh hoạ" class="w-full aspect-video object-contain rounded-lg mb-6 shadow-md bg-gray-100"
+                     onerror="this.src='https://placehold.co/400x225/E2E8F0/94A3B8?text=H%C3%ACnh+minh+h%E1%BB%8Da'">
+
+                <!-- Nội dung câu -->
+                <p id="sentence-text" class="text-2xl font-semibold text-gray-800 mb-8 text-center min-h-[120px] flex items-center justify-center">
+                    Đây là câu...
+                </p>
+
+                <!-- Các nút trả lời -->
+                <div class="flex flex-col sm:flex-row justify-around gap-4">
+                    <button id="btn-cau-ke" data-type="câu kể" class="answer-btn flex-1 py-3 px-6 bg-green-500 text-white font-bold rounded-full shadow-lg transform transition-all hover:scale-105 hover:bg-green-600 flex items-center justify-center text-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6 mr-2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-2.138a1.125 1.125 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
+                        </svg>
+                        Câu Kể
+                    </button>
+                    <button id="btn-cau-hoi" data-type="câu hỏi" class="answer-btn flex-1 py-3 px-6 bg-blue-500 text-white font-bold rounded-full shadow-lg transform transition-all hover:scale-105 hover:bg-blue-600 flex items-center justify-center text-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6 mr-2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" />
+                        </svg>
+                        Câu Hỏi
+                    </button>
+                </div>
+
+                <!-- Thông báo phản hồi -->
+                <p id="feedback-message" class="text-center text-xl font-semibold mt-6 h-8"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Thắng Cuộc -->
+    <div id="win-modal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 transition-opacity duration-300">
+        <div class="bg-white rounded-2xl p-8 shadow-2xl max-w-sm w-full text-center transform transition-all scale-95 opacity-0" id="win-modal-content">
+            <h2 class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-orange-500 mb-4">Chúc Mừng!</h2>
+            <p class="text-xl text-gray-700 mb-6">Em đã mở hết các ô cửa bí mật!</p>
+            <div class="text-6xl mb-8">🎉🏆✨</div>
+            <button id="win-modal-close" class="px-8 py-3 bg-green-500 text-white font-bold rounded-full shadow-lg hover:bg-green-600 transition-all">
+                Tuyệt vời!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- Dữ liệu trò chơi ---
+        const gameData = [
+            { 
+                id: 1, 
+                sentence: "a. Tháp Bà Pô-na-ga ở đâu?", 
+                type: "câu hỏi",
+                image: "https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/Th%C3%A1p_B%C3%A0_PONAGAR_-_panoramio.jpg/1920px-Th%C3%A1p_B%C3%A0_PONAGAR_-_panoramio.jpg"
+            },
+            { 
+                id: 2, 
+                sentence: "b. Tháp Bà Pô-na-ga là một địa điểm du lịch nổi tiếng ở Nha Trang.", 
+                type: "câu kể",
+                image: "https://dulichviet.com.vn/images/bandidau/NOI-DIA/Nha-Trang/thap-ba-ponagar-du-lich-nha-trang-du-lich-viet-1.jpg"
+            },
+            { 
+                id: 3, 
+                sentence: "c. Ông ngoại đưa đón Dương đi học mỗi khi bố mẹ bận rộn.", 
+                type: "câu kể",
+                image: "https://cdn.vungoi.vn/vungoi/1544843773110_ong.png"
+            },
+            { 
+                id: 4, 
+                sentence: "d. Mỗi một ngày trôi qua, ông đang già đi, còn nó mạnh mẽ hơn.", 
+                type: "câu kể",
+                image: "https://img.lovepik.com/free-png/20220125/lovepik-grandpa-accompanied-his-grandson-to-study-png-image_401718158_wh860.png"
+            },
+            { 
+                id: 5, 
+                sentence: "e. Ông ngoại ơi, cháu yêu ông nhiều lắm!", 
+                type: "câu kể", // Ghi chú: Đây là câu cảm thán, nhưng trong khuôn khổ "câu kể" và "câu hỏi" của lớp 3, nó thuộc nhóm "câu kể" (vì nó dùng để KỂ ra cảm xúc).
+                image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQmJhxTxhWN9bg2bL5ZXkaxqV4Bqwezx-SWUJuwCz9R_EO8Tf_N5bF4wetnnCLRvYgLO4U&usqp=CAU"
+            }
+        ];
+
+        // --- Các biến tham chiếu đến DOM ---
+        const doorGridRow1 = document.getElementById('door-grid-row-1');
+        const doorGridRow2 = document.getElementById('door-grid-row-2');
+        const modal = document.getElementById('question-modal');
+        const modalWrapper = document.getElementById('modal-wrapper');
+        const modalContent = document.getElementById('modal-content');
+        const closeModalBtn = document.getElementById('close-modal');
+        const sentenceText = document.getElementById('sentence-text');
+        const illustrationImg = document.getElementById('illustration-img'); // Dòng này giờ sẽ hoạt động
+        const feedbackMessage = document.getElementById('feedback-message');
+        const answerButtons = document.querySelectorAll('.answer-btn');
+        const resetButton = document.getElementById('reset-button');
+        const winModal = document.getElementById('win-modal');
+        const winModalContent = document.getElementById('win-modal-content');
+        const winModalClose = document.getElementById('win-modal-close');
+        
+        // --- Biến cho Modal Bắt Đầu (MỚI) ---
+        const startModal = document.getElementById('start-modal');
+        const startButton = document.getElementById('start-button');
+        const mainGameContent = document.getElementById('main-game-content');
+        const audioControls = document.getElementById('audio-controls');
+        
+        // --- Biến cho nhạc nền ---
+        const audio = document.getElementById('background-music');
+        const muteButton = document.getElementById('mute-button');
+        const iconSoundOn = document.getElementById('icon-sound-on');
+        const iconSoundOff = document.getElementById('icon-sound-off');
+        const volumeSlider = document.getElementById('volume-slider'); // Mới: Thêm thanh trượt
+
+        let currentCorrectAnswer = '';
+        let currentDoorButton = null;
+        let isMusicStarted = false; // Biến cờ để kiểm tra nhạc đã chạy chưa
+        audio.volume = 0.40; // Đặt âm lượng mặc định (khớp với value="75" của slider)
+
+        // --- Hàm xáo trộn mảng (Fisher-Yates) ---
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        // --- Hàm tạo các ô cửa ---
+        function createDoors() {
+            doorGridRow1.innerHTML = ''; // Xoá cửa cũ
+            doorGridRow2.innerHTML = ''; // Xoá cửa cũ
+
+            // Hàm trợ giúp tạo cửa
+            const createDoorElement = (item, doorNumber) => {
+                const door = document.createElement('button');
+                door.className = 'door-button h-36 md:h-44 bg-gradient-to-br from-blue-500 to-purple-600 text-white font-bold text-4xl rounded-2xl shadow-lg flex items-center justify-center transform transition-all duration-300 hover:scale-110 hover:-translate-y-2 hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-blue-300';
+                door.dataset.id = item.id;
+                door.innerHTML = `
+                    <span class="door-icon text-6xl font-bold drop-shadow-md">
+                        ${doorNumber}
+                    </span>
+                    <span class="door-check hidden text-5xl">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-16 h-16">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </span>
+                `;
+                return door;
+            };
+
+            // Hàng 1: 3 cửa
+            gameData.slice(0, 3).forEach((item, index) => {
+                doorGridRow1.appendChild(createDoorElement(item, index + 1)); // Số 1, 2, 3
+            });
+
+            // Hàng 2: 2 cửa
+            gameData.slice(3, 5).forEach((item, index) => {
+                doorGridRow2.appendChild(createDoorElement(item, index + 4)); // Số 4, 5
+            });
+        }
+
+        // --- Hàm mở Modal ---
+        function openModal(question) {
+            currentCorrectAnswer = question.type;
+            sentenceText.textContent = question.sentence;
+            illustrationImg.src = question.image; // Lỗi xảy ra ở đây
+            feedbackMessage.textContent = '';
+            
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modalWrapper.classList.remove('scale-95', 'opacity-0');
+            }, 10); // Đợi 1 chút để transition chạy
+        }
+
+        // --- Hàm đóng Modal ---
+        function closeModal() {
+            modalWrapper.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300); // Đợi transition hoàn thành
+        }
+
+        // --- Hàm kiểm tra câu trả lời ---
+        function checkAnswer(userAnswer) {
+            if (userAnswer === currentCorrectAnswer) {
+                feedbackMessage.textContent = 'Chính xác! 🎉';
+                feedbackMessage.className = 'text-center text-xl font-semibold mt-6 h-8 text-green-600';
+                
+                // Đánh dấu cửa đã mở
+                if (currentDoorButton) {
+                    currentDoorButton.classList.add('opened');
+                    currentDoorButton.disabled = true;
+                }
+                
+                // Tự động đóng modal sau 1.5 giây
+                setTimeout(() => {
+                    closeModal();
+                    // Kiểm tra thắng ngay sau khi đóng
+                    // Đợi 1 chút để modal kịp đóng rồi mới check thắng
+                    setTimeout(checkWin, 300); 
+                }, 1500);
+
+            } else {
+                feedbackMessage.textContent = 'Thử lại nhé!';
+                feedbackMessage.className = 'text-center text-xl font-semibold mt-6 h-8 text-red-600';
+                
+                // Rung nhẹ modal (hiệu ứng)
+                modalWrapper.classList.add('animate-shake');
+                setTimeout(() => {
+                    modalWrapper.classList.remove('animate-shake');
+                }, 500);
+            }
+
+            // (Đã chuyển checkWin vào trong if(đúng))
+        }
+
+        // --- Hàm kiểm tra thắng ---
+        function checkWin() {
+            const openedDoors = document.querySelectorAll('.door-button.opened').length;
+            if (openedDoors === gameData.length) {
+                setTimeout(() => {
+                    // alert('Chúc mừng! Em đã mở hết các ô cửa bí mật!'); // Không dùng alert()
+                    winModal.classList.remove('hidden');
+                    setTimeout(() => {
+                        winModalContent.classList.remove('scale-95', 'opacity-0');
+                    }, 10);
+                }, 500); // Giảm thời gian chờ
+            }
+        }
+
+        // --- SỬA LỖI: Thêm hàm resetGame() ---
+        function resetGame() {
+            // 1. Xáo trộn lại câu hỏi
+            shuffleArray(gameData);
+            
+            // 2. Tạo lại các ô cửa (hàm này đã bao gồm việc xóa cửa cũ)
+            createDoors();
+            
+            // 3. Gán lại sự kiện cho các ô cửa mới
+            addDoorListeners();
+            
+            // 4. Đảm bảo modal thắng cuộc đã đóng
+            if (!winModal.classList.contains('hidden')) {
+                winModalContent.classList.add('scale-95', 'opacity-0');
+                winModal.classList.add('hidden');
+            }
+        }
+
+        // --- Hàm thêm sự kiện cho cửa (Cập nhật: Đã xóa logic audio) ---
+        function addDoorListeners() {
+            document.querySelectorAll('.door-button').forEach(button => {
+                button.addEventListener('click', () => {
+                    
+                    // --- (LOGIC PHÁT NHẠC ĐÃ ĐƯỢC CHUYỂN RA NÚT START) ---
+
+                    const id = parseInt(button.dataset.id);
+                    const question = gameData.find(item => item.id === id);
+                    currentDoorButton = button; // Lưu lại nút cửa đã nhấn
+                    openModal(question);
+                });
+            });
+        }
+        
+        // --- Thêm style cho hiệu ứng rung ---
+        // (Đã chuyển vào thẻ <style> bên trên)
+        /*
+        const styleSheet = document.createElement("style");
+        styleSheet.type = "text/css";
+        styleSheet.innerText = `
+            @keyframes shake {
+                0%, 100% { transform: translateX(0); }
+                25% { transform: translateX(-10px); }
+                75% { transform: translateX(10px); }
+            }
+            .animate-shake {
+                animation: shake 0.3s ease-in-out;
+            }
+        `;
+        document.head.appendChild(styleSheet);
+        */
+
+        // --- Sự kiện cho nút Bắt Đầu (MỚI) ---
+        startButton.addEventListener('click', () => {
+            // 1. Phát nhạc
+            audio.play().catch(e => console.log("Trình duyệt chặn auto-play: ", e));
+            isMusicStarted = true;
+
+            // 2. Ẩn modal bắt đầu (fade-out)
+            startModal.classList.add('opacity-0');
+            setTimeout(() => {
+                startModal.classList.add('hidden'); // Hoặc startModal.style.display = 'none';
+            }, 500); // Khớp với duration-500
+
+            // 3. Hiện nội dung game và điều khiển âm thanh (fade-in)
+            mainGameContent.classList.remove('hidden');
+            audioControls.classList.remove('hidden');
+            
+            setTimeout(() => {
+                mainGameContent.classList.remove('opacity-0');
+                audioControls.classList.remove('opacity-0');
+            }, 50); // Đợi 1 chút để transition fade-in được kích hoạt
+        });
+
+        // --- Gán sự kiện ban đầu ---
+        closeModalBtn.addEventListener('click', closeModal);
+
+        answerButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const userAnswer = button.dataset.type;
+                checkAnswer(userAnswer);
+            });
+        });
+
+        resetButton.addEventListener('click', resetGame); // Dòng này giờ sẽ hoạt động
+
+        winModalClose.addEventListener('click', () => {
+            winModalContent.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                winModal.classList.add('hidden');
+                resetGame(); // Tự động chơi lại sau khi đóng // Dòng này giờ sẽ hoạt động
+            }, 300);
+        });
+
+        // --- Sự kiện cho nút Tắt/Mở Loa (Đã cập nhật) ---
+        muteButton.addEventListener('click', () => {
+            audio.muted = !audio.muted; // Đảo ngược trạng thái tắt/mở
+            
+            // Nếu bật tiếng mà âm lượng đang là 0, đặt âm lượng về mức mặc định (ví dụ 75%)
+            if (!audio.muted && audio.volume === 0) {
+                audio.volume = 0.40;
+            }
+            
+            updateSoundIcons(); // Cập nhật icon và thanh trượt
+        });
+
+        // --- Sự kiện cho thanh trượt âm lượng (Mới) ---
+        volumeSlider.addEventListener('input', (e) => {
+            const newVolume = e.target.value / 100;
+            audio.volume = newVolume;
+            audio.muted = newVolume === 0; // Tự động tắt tiếng nếu kéo về 0
+            updateSoundIcons(); // Cập nhật icon
+        });
+
+        // --- Hàm cập nhật biểu tượng loa và thanh trượt (MỚI) ---
+        function updateSoundIcons() {
+            if (audio.muted || audio.volume === 0) {
+                iconSoundOn.classList.add('hidden');
+                iconSoundOff.classList.remove('hidden');
+                volumeSlider.value = 0; // Cập nhật thanh trượt về 0
+            } else {
+                iconSoundOn.classList.remove('hidden');
+                iconSoundOff.classList.add('hidden');
+                volumeSlider.value = audio.volume * 100; // Cập nhật thanh trượt
+            }
+        }
+
+
+        // --- Khởi tạo trò chơi ---
+        shuffleArray(gameData); // Xáo trộn câu hỏi ngay khi tải trang
+        createDoors();
+        addDoorListeners();
+        updateSoundIcons(); // Cập nhật trạng thái icon/slider lúc tải trang
+    </script>
+</body>
+</html>
